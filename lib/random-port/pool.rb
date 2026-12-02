@@ -42,6 +42,7 @@ class RandomPort::Pool
     @sync = sync
     @monitor = Monitor.new
     @limit = limit
+    @start = start
     @next = start
   end
 
@@ -72,6 +73,13 @@ class RandomPort::Pool
   # @return [Integer|Array<Integer>] The acquired port(s) if no block given
   # @raise [Timeout] If ports cannot be acquired within the timeout period
   def acquire(total = 1, timeout: 4)
+    unless total.is_a?(Integer) && total.positive?
+      raise(
+        ArgumentError,
+        'The number of ports to acquire must be a positive integer, ' \
+        "but #{total.inspect} was provided"
+      )
+    end
     start = Time.now
     attempt = 0
     loop do
@@ -90,7 +98,7 @@ class RandomPort::Pool
       else
         @next = opts.max + 1
       end
-      @next = 0 if @next > 65_535
+      @next = @start if @next > 65_535
       next if opts.nil?
       opts = opts[0] if total == 1
       return opts unless block_given?

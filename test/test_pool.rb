@@ -155,6 +155,22 @@ class RandomPort::TestPool < Minitest::Test
     assert_equal(total, numbers.uniq.count)
   end
 
+  def test_rejects_zero_ports
+    pool = RandomPort::Pool.new
+    error =
+      assert_raises(ArgumentError) do
+        pool.acquire(0)
+      end
+    assert_match(/positive integer/, error.message)
+  end
+
+  def test_rejects_negative_ports
+    pool = RandomPort::Pool.new
+    assert_raises(ArgumentError) do
+      pool.acquire(-1)
+    end
+  end
+
   def test_raises_when_too_many
     pool = RandomPort::Pool.new(limit: 1)
     pool.acquire
@@ -184,6 +200,27 @@ class RandomPort::TestPool < Minitest::Test
       refute_nil(port)
       assert_predicate(port, :positive?)
       pool.release(port)
+    end
+  end
+
+  def test_wraps_around_to_start_instead_of_zero
+    fake =
+      Class.new do
+        def close; end
+      end
+    stub =
+      lambda do |_host, _port|
+        fake.new
+      end
+    TCPServer.stub(:new, stub) do
+      pool = RandomPort::Pool.new(start: 65_530)
+      ports = (0..9).map { pool.acquire { |p| p } }
+      assert_equal(10, ports.count)
+      ports.each do |p|
+        refute_equal(0, p)
+        assert_predicate(p, :positive?)
+        assert_operator(p, :>=, 65_530)
+      end
     end
   end
 end
